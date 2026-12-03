@@ -136,12 +136,19 @@ const thumb = (t) => {
   return (
     '<span class="thumb">' +
     (id
-      ? '<img loading="lazy" decoding="async" src="' +
+      ? '<img width="44" height="44" loading="lazy" decoding="async" src="' +
         objectUrl(id) +
         '" alt="">'
       : icon("disc")) +
     "</span>"
   );
+};
+const coverFor = (tracks) => {
+  for (const t of tracks) {
+    if (t?.cover && available.has(t.cover)) return t.cover;
+    if (t?.thumbnail && available.has(t.thumbnail)) return t.thumbnail;
+  }
+  return "";
 };
 const empty = (title, body, ic = "music") =>
   '<div class="empty"><div class="emptyIcon">' +
@@ -258,17 +265,23 @@ function render() {
     c.append(btn(icon("plus") + "New playlist", newList));
     cards(
       c,
-      lists().map((p) => [p.name, () => nav("Playlist", p.id)]),
+      lists().map((p) => [
+        p.name,
+        () => nav("Playlist", p.id),
+        coverFor(p.ids.map((id) => db.tracks.get(id))),
+      ]),
       "list",
     );
     return;
   }
-  const type = tab === "Albums" ? "Album" : "Artist";
+  const type = tab === "Albums" ? "Album" : "Artist",
+    key = type.toLowerCase();
   cards(
     c,
-    [...new Set(songs.map((t) => t[type.toLowerCase()]))].map((name) => [
+    [...new Set(songs.map((t) => t[key]))].map((name) => [
       name,
       () => nav(type, name),
+      coverFor(songs.filter((t) => t[key] === name)),
     ]),
     "disc",
   );
@@ -282,8 +295,19 @@ function render() {
 function cards(c, rows, ic) {
   const box = document.createElement("div");
   box.className = "cards";
-  rows.forEach(([name, fn]) => {
-    const b = btn(icon(ic) + esc(name), fn);
+  rows.forEach(([name, fn, artId]) => {
+    const b = btn(
+      '<span class="cardCover">' +
+        (artId
+          ? '<img loading="lazy" decoding="async" src="' +
+            objectUrl(artId) +
+            '" alt="">'
+          : icon(ic)) +
+        '</span><span class="cardLabel">' +
+        esc(name) +
+        "</span>",
+      fn,
+    );
     b.className = "card";
     box.append(b);
   });
@@ -307,13 +331,21 @@ function search(c) {
       "Playlist",
       lists()
         .filter((p) => matches(p.name))
-        .map((p) => [p.name, () => nav("Playlist", p.id)]),
+        .map((p) => [
+          p.name,
+          () => nav("Playlist", p.id),
+          coverFor(p.ids.map((id) => db.tracks.get(id))),
+        ]),
     ],
     ...["Artist", "Album"].map((type) => [
       type,
       [...new Set(songs.map((t) => t[type.toLowerCase()]))]
         .filter(matches)
-        .map((n) => [n, () => nav(type, n)]),
+        .map((n) => [
+          n,
+          () => nav(type, n),
+          coverFor(songs.filter((t) => t[type.toLowerCase()] === n)),
+        ]),
     ]),
   ]) {
     if (rows.length) {
@@ -321,7 +353,7 @@ function search(c) {
         "beforeend",
         '<h3 class="sectionTitle">' + type + "s</h3>",
       );
-      cards(c, rows, "list");
+      cards(c, rows, type === "Playlist" ? "list" : "disc");
     }
   }
   table(
@@ -813,22 +845,34 @@ function displayTrack() {
     cover = t?.cover && available.has(t.cover) ? t.cover : "";
   if (art.dataset.cover !== cover) {
     art.dataset.cover = cover;
-    art.style.backgroundImage = "";
-    art.innerHTML = icon("disc");
     if (cover) {
       const img = new Image();
+      img.alt = "";
+      img.decoding = "async";
+      const show = () => {
+        if (art.dataset.cover !== cover) return;
+        const previous = [...art.querySelectorAll("img")];
+        art.append(img);
+        requestAnimationFrame(() => img.classList.add("visible"));
+        setTimeout(() => {
+          if (art.dataset.cover !== cover) return;
+          previous.forEach((old) => old.remove());
+          art.querySelector("svg")?.remove();
+        }, 180);
+      };
       img.onload = () => {
-        if (art.dataset.cover === cover) {
-          art.style.backgroundImage = 'url("' + objectUrl(cover) + '")';
-          art.innerHTML = "";
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-            art.animate([{ opacity: 0.65 }, { opacity: 1 }], { duration: 140 });
-        }
+        if (img.decode) img.decode().then(show, show);
+        else show();
       };
       img.onerror = () => {
-        if (art.dataset.cover === cover) art.dataset.cover = "";
+        if (art.dataset.cover === cover) {
+          art.dataset.cover = "";
+          art.innerHTML = icon("disc");
+        }
       };
       img.src = objectUrl(cover);
+    } else {
+      art.innerHTML = icon("disc");
     }
   }
   if (t && "mediaSession" in navigator && !phone)
@@ -867,14 +911,21 @@ function lyrics(words) {
     el.innerHTML = lines.map((l) => "<div>" + esc(l.text) + "</div>").join("");
   else el.textContent = words || "No lyrics added.";
 }
+function paintSeek(val, max) {
+  const seek = $("#seek");
+  const pct = max > 0 ? Math.min(100, Math.max(0, (val / max) * 100)) : 0;
+  seek.style.setProperty("--p", pct.toFixed(2) + "%");
+}
 function position() {
   const t = track(),
-    p = session.pos || 0;
+    p = session.pos || 0,
+    dur = t?.duration || 1;
   $("#duration").textContent = fmt(t?.duration);
   if (!seeking) {
     $("#elapsed").textContent = fmt(p);
-    $("#seek").max = t?.duration || 1;
+    $("#seek").max = dur;
     $("#seek").value = p;
+    paintSeek(p, dur);
   }
   const play = $("[data-control=play]"),
     playState = playing ? "pause" : "play";
@@ -966,6 +1017,8 @@ async function selectTrack(id, queue, pos = 0, autoplay = true) {
           id: i,
           title: t.title,
           artist: t.artist,
+          album: t.album,
+          cover: t.cover && available.has(t.cover) ? t.cover : "",
           duration: t.duration,
         };
       }),
@@ -1057,7 +1110,9 @@ audio.ontimeupdate = () => {
 };
 $("#seek").oninput = (e) => {
   seeking = true;
-  $("#elapsed").textContent = fmt(+e.target.value);
+  const val = +e.target.value;
+  $("#elapsed").textContent = fmt(val);
+  paintSeek(val, +e.target.max || 1);
 };
 $("#seek").onchange = async (e) => {
   session.pos = +e.target.value;
@@ -1136,11 +1191,10 @@ async function sync() {
     );
     for (let i = 0; i < todo.length; i++) {
       const [id, size] = todo[i],
-        message =
-          "Syncing " +
-          (todo.length - i) +
-          " file" +
-          (todo.length - i === 1 ? "" : "s");
+        songsLeft = todo.slice(i).filter(([k]) => db.tracks.has(k)).length,
+        message = songsLeft
+          ? "Syncing " + songsLeft + " song" + (songsLeft === 1 ? "" : "s")
+          : "Syncing artwork";
       status(message);
       await remote("status", { text: message });
       await native("transfer", { id, size, upload: available.has(id) });

@@ -3,10 +3,14 @@ package local.mki;
 import android.app.*;
 import android.content.*;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.media.*;
 import android.media.session.*;
 import android.os.*;
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.json.*;
 
 public class Playback extends Service {
@@ -17,6 +21,9 @@ public class Playback extends Service {
   private int index;
   private boolean prepared, wantPlay;
   private long startAt;
+  private Bitmap art;
+  private String artId = "";
+  private final ExecutorService artLoader = Executors.newSingleThreadExecutor();
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable checkpoint =
       new Runnable() {
@@ -108,6 +115,7 @@ public class Playback extends Service {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(item().optString("title", "mk-i"))
             .setContentText(item().optString("artist"))
+            .setLargeIcon(art)
             .setContentIntent(
                 PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE))
             .setStyle(
@@ -164,6 +172,18 @@ public class Playback extends Service {
             || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) action("pause", 0);
       };
 
+  void applyMetadata(JSONObject t) {
+    MediaMetadata.Builder mb =
+        new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, t.optString("title"))
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, t.optString("artist"))
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, t.optString("album"))
+            .putLong(
+                MediaMetadata.METADATA_KEY_DURATION, (long) (t.optDouble("duration", 0) * 1000));
+    if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+    media.setMetadata(mb.build());
+  }
+
   void load(boolean play, long position) {
     if (player != null) {
       player.release();
@@ -184,13 +204,27 @@ public class Playback extends Service {
               .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
               .build());
       player.setDataSource(new File(new File(getFilesDir(), "objects"), id).getPath());
-      media.setMetadata(
-          new MediaMetadata.Builder()
-              .putString(MediaMetadata.METADATA_KEY_TITLE, t.optString("title"))
-              .putString(MediaMetadata.METADATA_KEY_ARTIST, t.optString("artist"))
-              .putLong(
-                  MediaMetadata.METADATA_KEY_DURATION, (long) (t.optDouble("duration", 0) * 1000))
-              .build());
+      String cover = t.optString("cover");
+      if (!cover.equals(artId)) {
+        artId = cover;
+        if (!cover.matches("[a-f0-9]{64}")) art = null;
+        else {
+          final String targetCover = cover;
+          final File artFile = new File(new File(getFilesDir(), "objects"), cover);
+          artLoader.execute(
+              () -> {
+                Bitmap decoded = artFile.exists() ? BitmapFactory.decodeFile(artFile.getPath()) : null;
+                handler.post(
+                    () -> {
+                      if (!targetCover.equals(artId)) return;
+                      art = decoded;
+                      applyMetadata(item());
+                      update();
+                    });
+              });
+        }
+      }
+      applyMetadata(t);
       player.setOnPreparedListener(
           p -> {
             prepared = true;
@@ -295,6 +329,7 @@ public class Playback extends Service {
     persist();
     live = null;
     handler.removeCallbacks(checkpoint);
+    artLoader.shutdownNow();
     unregisterReceiver(noisy);
     if (player != null) player.release();
     media.release();
