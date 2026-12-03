@@ -1,0 +1,7 @@
+node_modules/
+android/.gradle/
+android/**/build/
+android/build/
+*.log
+.test-data/
+android/local.properties

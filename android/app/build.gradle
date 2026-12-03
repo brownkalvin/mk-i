@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'local.mki'
+    compileSdk 35
+    defaultConfig { applicationId 'local.mki.player'; minSdk 28; targetSdk 34; versionCode 1; versionName '1.0' }
+    sourceSets.main.assets.srcDirs = ['../../web']
+}
+dependencies { implementation 'com.journeyapps:zxing-android-embedded:4.3.0' }

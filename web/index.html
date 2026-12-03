@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="mark.svg" />
+    <title>mk-i • Music player</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <i class="meter"><b></b><b></b><b></b><b></b><b></b></i>mk-i
+      </div>
+      <div class="caption">WORKSPACE</div>
+      <button data-nav="Library"><i data-icon="library"></i>Library</button
+      ><button data-nav="Search"><i data-icon="search"></i>Search</button>
+      <div class="caption playlistHeading">
+        PLAYLISTS<button id="newList" title="New playlist">
+          <i data-icon="plus"></i>
+        </button>
+      </div>
+      <div id="sideLists"></div>
+      <div class="sideBottom">
+        <button id="pair"><i data-icon="devices"></i>Pair devices</button
+        ><button id="theme"><i data-icon="sun"></i>Appearance</button>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <span class="crumb"
+          ><i data-icon="library"></i
+          ><span id="crumb">Workspace / Library</span></span
+        ><button id="status">
+          <span class="dot"></span><span id="statusText">Local library</span>
+        </button>
+      </header>
+      <div class="page">
+        <div class="heading">
+          <h1 id="title">Library</h1>
+          <button class="primary" id="import">
+            <i data-icon="plus"></i>Import Music
+          </button>
+        </div>
+        <div id="hero">
+          <div class="heroText">
+            <span class="caption"><span class="dash"></span> COLLECTION</span>
+            <h2>All music</h2>
+            <div id="stats">
+              0 songs <em>·</em> 0 albums <em>·</em> 0 artists
+            </div>
+          </div>
+          <div class="sleeve">
+            <div class="record">
+              <div class="label"><b>mk-i</b></div>
+            </div>
+          </div>
+        </div>
+        <div id="tabs"></div>
+        <div id="content"></div>
+      </div>
+    </main>
+    <nav id="mobileNav">
+      <button data-nav="Library"><i data-icon="library"></i>Library</button
+      ><button data-nav="Search"><i data-icon="search"></i>Search</button
+      ><button id="mobilePair"><i data-icon="devices"></i>Devices</button>
+    </nav>
+    <div id="scrim"></div>
+    <section id="player">
+      <button class="art" id="art" aria-label="Open Now Playing">
+        <i data-icon="disc"></i></button
+      ><button class="trackInfo" id="openPlayer">
+        <strong id="playingTitle">Nothing playing</strong
+        ><small id="playingArtist">Select a song</small>
+      </button>
+      <div class="transport">
+        <button data-control="prev" aria-label="Previous">
+          <i data-icon="prev"></i></button
+        ><button class="play" data-control="play" aria-label="Play">
+          <i data-icon="play"></i></button
+        ><button data-control="next" aria-label="Next">
+          <i data-icon="next"></i>
+        </button>
+      </div>
+      <div class="timeline">
+        <small id="elapsed">0:00</small
+        ><input
+          id="seek"
+          type="range"
+          min="0"
+          max="1"
+          step=".01"
+          value="0"
+          aria-label="Playback position"
+        /><small id="duration">0:00</small>
+      </div>
+      <button id="expand" aria-label="Expand player">
+        <i data-icon="expand"></i></button
+      ><button id="closePlayer" aria-label="Close player">
+        <i data-icon="down"></i>
+      </button>
+      <section id="lyricsBox">
+        <div class="lyricsHeading">
+          <h3>Lyrics</h3>
+          <button id="edit">Edit track</button>
+        </div>
+        <div id="lyrics"></div>
+        <button id="follow" hidden>Follow playback</button>
+      </section>
+    </section>
+    <dialog>
+      <form method="dialog">
+        <button class="x" aria-label="Close dialog">
+          <i data-icon="x"></i>
+        </button>
+      </form>
+      <div id="modal"></div>
+    </dialog>
+    <div role="status" id="toast"></div>
+    <input
+      hidden
+      id="files"
+      type="file"
+      multiple
+      accept=".mp3,.m4a,.aac,.wav,.flac,.txt,.lrc,.jpg,.png"
+    /><input hidden id="folder" type="file" webkitdirectory multiple /><audio
+      id="audio"
+      preload="metadata"
+    ></audio>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
