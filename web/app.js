@@ -170,7 +170,7 @@ function render() {
           ? detail
           : page;
   $("#title").textContent = heading || "Library";
-  $("#crumb").textContent = "Workspace / " + (heading || "Library");
+  $("#crumb").textContent = "Music / " + (heading || "Library");
   $("#hero").hidden = page !== "Library";
   $("#tabs").hidden = page !== "Library";
   $$("[data-nav]").forEach((b) => {
@@ -357,7 +357,8 @@ function table(c, songs) {
   }
   songs.forEach((t, i) => {
     const d = document.createElement("div");
-    d.className = "song";
+    d.className = "song" + (t.id === session.id ? " playing" : "");
+    d.dataset.id = t.id;
     d.tabIndex = 0;
     d.innerHTML =
       "<small>" +
@@ -803,6 +804,9 @@ function save() {
 }
 function displayTrack() {
   const t = track();
+  $$(".song").forEach((el) =>
+    el.classList.toggle("playing", el.dataset.id === session.id),
+  );
   $("#playingTitle").textContent = t?.title || "Nothing playing";
   $("#playingArtist").textContent = t?.artist || "Select a song";
   const art = $("#art"),

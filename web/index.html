@@ -7,8 +7,15 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="color-scheme" content="dark light" />
+    <link
+      rel="preload"
+      href="inter-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="icon" href="mark.svg" />
-    <title>mk-i • Music player</title>
+    <title>mk-i • Music</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -16,11 +23,11 @@
       <div class="brand">
         <i class="meter"><b></b><b></b><b></b><b></b><b></b></i>mk-i
       </div>
-      <div class="caption">WORKSPACE</div>
+      <div class="caption">Music</div>
       <button data-nav="Library"><i data-icon="library"></i>Library</button
       ><button data-nav="Search"><i data-icon="search"></i>Search</button>
       <div class="caption playlistHeading">
-        PLAYLISTS<button id="newList" title="New playlist">
+        Playlists<button id="newList" title="New playlist">
           <i data-icon="plus"></i>
         </button>
       </div>
@@ -71,6 +78,7 @@
     </nav>
     <div id="scrim"></div>
     <section id="player">
+      <div class="grabber" aria-hidden="true"></div>
       <button class="art" id="art" aria-label="Open Now Playing">
         <i data-icon="disc"></i></button
       ><button class="trackInfo" id="openPlayer">

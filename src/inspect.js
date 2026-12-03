@@ -21,7 +21,7 @@ async function picture(blob) {
     Math.max(1, Math.round(img.height * ratio)),
   );
   const ctx = c.getContext("2d");
-  ctx.fillStyle = "#151614";
+  ctx.fillStyle = "#1c1c1e";
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(img, 0, 0, c.width, c.height);
   img.close();
@@ -29,7 +29,7 @@ async function picture(blob) {
   const side = Math.min(c.width, c.height);
   const thumbCanvas = new OffscreenCanvas(96, 96);
   const tctx = thumbCanvas.getContext("2d");
-  tctx.fillStyle = "#151614";
+  tctx.fillStyle = "#1c1c1e";
   tctx.fillRect(0, 0, 96, 96);
   tctx.drawImage(
     c,

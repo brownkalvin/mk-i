@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
     peer = new Peer(this, disk);
     web = new WebView(this);
     setContentView(web);
-    web.setBackgroundColor(0xff151614);
+    web.setBackgroundColor(0xff000000);
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
@@ -85,8 +85,12 @@ public class MainActivity extends Activity {
                       ? "text/html"
                       : file.endsWith(".css")
                           ? "text/css"
-                          : file.endsWith(".svg") ? "image/svg+xml" : "application/javascript",
-                  "utf-8",
+                          : file.endsWith(".svg")
+                              ? "image/svg+xml"
+                              : file.endsWith(".woff2")
+                                  ? "font/woff2"
+                                  : "application/javascript",
+                  file.endsWith(".woff2") ? null : "utf-8",
                   getAssets().open(file));
             } catch (Exception e) {
               return new WebResourceResponse(
