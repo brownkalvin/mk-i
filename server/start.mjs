@@ -10,6 +10,7 @@ import selfsigned from "selfsigned";
 import QRCode from "qrcode";
 import { Bonjour } from "bonjour-service";
 import { Store } from "./store.mjs";
+import { parseSpotifyPlaylistId } from "../shared/spotify.mjs";
 const root = fileURLToPath(new URL("../web/", import.meta.url));
 const dir =
   process.env.MKI_DATA ||
@@ -54,6 +55,66 @@ const types = {
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
 };
+async function fetchSpotifyPlaylist(url, clientId, clientSecret) {
+  const id = parseSpotifyPlaylistId(url);
+  if (!id) throw Error("Enter a valid Spotify playlist link or URI.");
+  const cid = String(clientId || process.env.SPOTIFY_CLIENT_ID || "").trim(),
+    csec = String(
+      clientSecret || process.env.SPOTIFY_CLIENT_SECRET || "",
+    ).trim();
+  if (!cid || !csec)
+    throw Error(
+      "Add Spotify API Client ID & Secret (or import an Exportify CSV / JSON tracklist offline).",
+    );
+  const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization:
+        "Basic " + Buffer.from(cid + ":" + csec).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+  });
+  if (!tokenRes.ok)
+    throw Error(
+      "Spotify authentication failed. Check your Client ID & Secret.",
+    );
+  const { access_token: token } = await tokenRes.json();
+  let next = `https://api.spotify.com/v1/playlists/${id}?fields=name,tracks(items(track(name,artists(name),album(name))),next)`,
+    name = "Spotify Playlist",
+    first = true;
+  const tracks = [];
+  while (next) {
+    const r = await fetch(next, {
+      headers: { Authorization: "Bearer " + token },
+    });
+    if (!r.ok)
+      throw Error(
+        r.status === 404
+          ? "Spotify playlist not found or is private."
+          : "Could not read Spotify playlist (" + r.status + ").",
+      );
+    const data = await r.json();
+    const page = first ? data.tracks || {} : data;
+    if (first && data.name) name = data.name;
+    first = false;
+    for (const item of page.items || []) {
+      const t = item?.track;
+      if (!t?.name) continue;
+      tracks.push({
+        title: t.name,
+        artist: (t.artists || [])
+          .map((x) => x?.name)
+          .filter(Boolean)
+          .join(", "),
+        album: t.album?.name || "",
+      });
+    }
+    next = page.next || "";
+  }
+  if (!tracks.length) throw Error("No tracks found in this Spotify playlist.");
+  return { name, tracks };
+}
 async function serve(req, res, remote) {
   try {
     if (remote && req.headers.authorization !== "Bearer " + keys.token) {
@@ -112,6 +173,8 @@ async function serve(req, res, remote) {
           ),
           host: ips.join(" / "),
         };
+      } else if (method === "spotify" && !remote) {
+        result = await fetchSpotifyPlaylist(a.url, a.clientId, a.clientSecret);
       } else if (method === "status")
         result =
           Date.now() - lastSeen < 20000

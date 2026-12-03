@@ -1330,6 +1330,73 @@ textarea {
   border-radius: 14px;
 }
 
+.spApi {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--fill-secondary);
+}
+
+.spApi summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dim);
+}
+
+.spApi input[type="password"] {
+  padding: 10px 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 14.5px;
+}
+
+.spSummary {
+  font-variant-numeric: tabular-nums;
+}
+
+.spList {
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.spRow > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.spRow strong,
+.spRow small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge.ok {
+  background: rgba(48, 209, 88, 0.16);
+  color: var(--green);
+}
+
+.badge.miss {
+  background: var(--fill);
+  color: var(--dim);
+}
+
 .mobileOnly {
   display: none;
 }

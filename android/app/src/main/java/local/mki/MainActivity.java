@@ -44,10 +44,15 @@ public class MainActivity extends Activity {
               WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
             if (chooser != null) chooser.onReceiveValue(null);
             chooser = cb;
+            String[] types = params != null ? params.getAcceptTypes() : null;
+            String mime =
+                types != null && types.length == 1 && "image/*".equals(types[0])
+                    ? "image/*"
+                    : "*/*";
             startActivityForResult(
                 new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("image/*"),
+                    .setType(mime),
                 103);
             return true;
           }

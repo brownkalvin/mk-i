@@ -112,6 +112,23 @@ try {
     .last()
     .click();
   await page.locator(".song").waitFor();
+  await page.locator("#import").click();
+  await page.getByRole("button", { name: "Transition from Spotify" }).click();
+  await page.locator("#tracklist").setInputFiles({
+    name: "Spotify_Favorites.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "Track Name,Artist Name(s),Album Name\nTest song,Unknown artist,Unknown album\nUnowned Song,Other Artist,Other Album\n",
+    ),
+  });
+  await page.getByText("In library").waitFor();
+  await page.getByText("Missing", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Create playlist" }).click();
+  await page
+    .locator("#title")
+    .filter({ hasText: "Spotify Favorites" })
+    .waitFor();
+  assert.equal(await page.locator(".song").count(), 1);
   await page.locator(".song button").click();
   await page.getByRole("button", { name: "Delete from library" }).click();
   await page.getByRole("button", { name: "Delete track" }).click();

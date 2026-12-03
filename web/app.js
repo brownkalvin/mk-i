@@ -1,4 +1,5 @@
 import { library, merge, objects } from "./library.mjs";
+import { parseTracklist, matchPlaylist, formatMissingCsv } from "./spotify.mjs";
 import { icon } from "./icons.js";
 import { phone, native, local, saveBlob, objectUrl } from "./backend.js";
 const $ = (s) => document.querySelector(s),
@@ -643,11 +644,13 @@ function editTrack(t) {
 function importMusic() {
   modal(
     "Import Music",
-    '<p>Choose audio files or import a folder as a playlist.</p><div class="choices"><button id="pickFiles">' +
+    '<p>Choose local audio files, import a folder as a playlist, or transition a Spotify playlist to your local library.</p><div class="choices"><button id="pickFiles">' +
       icon("music") +
       'Choose files</button><button id="pickFolder">' +
       icon("folder") +
-      "Choose folder</button></div>",
+      'Choose folder</button><button id="pickSpotify">' +
+      icon("list") +
+      "Transition from Spotify</button></div>",
   );
   for (const [button, type] of [
     ["pickFiles", "files"],
@@ -659,6 +662,141 @@ function importMusic() {
         if (entries.length) await preview(entries, type === "folder");
       } else $("#" + type).click();
     };
+  $("#pickSpotify").onclick = spotifyTransition;
+}
+function spotifyTransition() {
+  modal(
+    "Transition from Spotify",
+    "<p>Match a Spotify playlist against your local library and recreate its track order. Load an Exportify CSV or playlist.json offline, paste a tracklist, or fetch via the official Spotify Web API.</p>" +
+      '<div class="choices"><button id="spFile">' +
+      icon("folder") +
+      "Choose CSV / JSON tracklist</button></div>" +
+      '<label>Or paste tracklist (CSV, JSON, or Artist - Title lines)<textarea id="spPaste" placeholder="Radiohead - Paranoid Android&#10;Daft Punk - Digital Love"></textarea></label>' +
+      (!phone
+        ? '<details class="spApi"><summary>Fetch directly with Spotify playlist link (Web API)</summary>' +
+          '<label>Spotify playlist link<input id="spUrl" type="text" placeholder="https://open.spotify.com/playlist/..."></label>' +
+          '<label>Client ID (optional if SPOTIFY_CLIENT_ID is set)<input id="spCid" type="text" autocomplete="off"></label>' +
+          '<label>Client Secret (optional if SPOTIFY_CLIENT_SECRET is set)<input id="spCsec" type="password" autocomplete="off"></label>' +
+          "</details>"
+        : "") +
+      '<div class="modalFoot"><button class="primary" id="spNext">Review playlist</button></div>',
+  );
+  $("#spFile").onclick = () => $("#tracklist").click();
+  $("#spNext").onclick = async () => {
+    const ok = $("#spNext");
+    const pasted = $("#spPaste").value.trim();
+    const url = $("#spUrl")?.value.trim() || "";
+    if (!pasted && !url) {
+      toast(
+        "Choose a file, paste a tracklist, or enter a Spotify playlist link.",
+      );
+      return;
+    }
+    ok.disabled = true;
+    try {
+      const parsed = pasted
+        ? parseTracklist(pasted)
+        : await local("spotify", {
+            url,
+            clientId: $("#spCid")?.value.trim() || "",
+            clientSecret: $("#spCsec")?.value.trim() || "",
+          });
+      reviewSpotify(parsed);
+    } catch (err) {
+      ok.disabled = false;
+      throw err;
+    }
+  };
+}
+$("#tracklist").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const parsed = parseTracklist(await file.text(), file.name);
+  reviewSpotify(parsed);
+};
+function reviewSpotify(parsed) {
+  const { matched, missing } = matchPlaylist(parsed.tracks, all());
+  const rowsHtml = parsed.tracks
+    .map((sp) => {
+      const hit = matched.find((m) => m.spotify === sp);
+      return (
+        '<div class="row spRow"><div><strong>' +
+        esc(sp.title) +
+        "</strong><small>" +
+        esc(sp.artist || sp.album || "Unknown artist") +
+        '</small></div><span class="badge ' +
+        (hit ? "ok" : "miss") +
+        '">' +
+        (hit ? "In library" : "Missing") +
+        "</span></div>"
+      );
+    })
+    .join("");
+  modal(
+    "Review Spotify playlist",
+    '<label>Playlist title<input id="spName" type="text" maxlength="160" value="' +
+      esc(parsed.name) +
+      '"></label><p class="spSummary"><strong>' +
+      matched.length +
+      "</strong> of " +
+      parsed.tracks.length +
+      " matched in your local library" +
+      (missing.length
+        ? " · " + missing.length + " missing (import local files to complete)"
+        : " · Ready to play offline") +
+      '</p><div class="spList">' +
+      rowsHtml +
+      '</div><div class="modalFoot">' +
+      (missing.length
+        ? '<button id="spMissing">Export missing CSV</button>'
+        : "") +
+      '<button class="primary" id="spCreate">Create playlist</button></div>',
+  );
+  if ($("#spMissing")) {
+    $("#spMissing").onclick = () => {
+      const blob = new Blob([formatMissingCsv(missing)], {
+        type: "text/csv;charset=utf-8",
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download =
+        ($("#spName").value.trim() || "spotify-playlist")
+          .replace(/[^a-z0-9-_]+/gi, "-")
+          .replace(/^-|-$/g, "") + "-missing.csv";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+  }
+  const create = async () => {
+    const name = $("#spName").value.trim();
+    if (!name) return;
+    const ok = $("#spCreate");
+    ok.disabled = true;
+    try {
+      const id = uid();
+      const changes = [["list", id, name]];
+      for (const { track: t } of matched) changes.push(["add", id, t.id]);
+      await commit(changes);
+      close();
+      nav("Playlist", id);
+      toast(
+        matched.length
+          ? "Created playlist with " +
+              matched.length +
+              " matched song" +
+              (matched.length === 1 ? "" : "s")
+          : "Created empty playlist — import local files to add songs",
+      );
+    } catch (err) {
+      ok.disabled = false;
+      throw err;
+    }
+  };
+  $("#spCreate").onclick = create;
+  $("#spName").onkeydown = (e) => {
+    if (e.key === "Enter") create();
+  };
 }
 for (const id of ["files", "folder"])
   $("#" + id).onchange = async (e) => {

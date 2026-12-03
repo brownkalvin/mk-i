@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { library, merge, objects } from "../shared/library.mjs";
+import {
+  parseSpotifyPlaylistId,
+  parseTracklist,
+  matchPlaylist,
+  formatMissingCsv,
+} from "../shared/spotify.mjs";
 import { Store } from "../server/store.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -107,4 +113,37 @@ test("objects collects audio, covers and thumbnails and merge uses deterministic
   assert.equal(map.get("c1"), 20);
   assert.equal(map.get("th1"), 5);
   assert.equal(map.get("t2"), 200);
+});
+test("spotify playlist parser and matcher handles URLs, Exportify CSV, JSON and library matching", () => {
+  assert.equal(
+    parseSpotifyPlaylistId(
+      "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc123",
+    ),
+    "37i9dQZF1DXcBWIGoYBM5M",
+  );
+  assert.equal(
+    parseSpotifyPlaylistId("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"),
+    "37i9dQZF1DXcBWIGoYBM5M",
+  );
+  const csv = [
+    "Track Name,Artist Name(s),Album Name",
+    '"Paranoid Android (Remastered)",Radiohead,"OK Computer"',
+    '"Missing Track","Some Artist","Some Album"',
+  ].join("\n");
+  const parsed = parseTracklist(csv, "Late_Night_Mix.csv");
+  assert.equal(parsed.name, "Late Night Mix");
+  assert.equal(parsed.tracks.length, 2);
+  const { matched, missing } = matchPlaylist(parsed.tracks, [
+    {
+      id: "h1",
+      title: "Paranoid Android",
+      artist: "Radiohead",
+      album: "OK Computer",
+    },
+  ]);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].track.id, "h1");
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].title, "Missing Track");
+  assert.match(formatMissingCsv(missing), /Missing Track/);
 });

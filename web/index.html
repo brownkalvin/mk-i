@@ -135,10 +135,12 @@
       type="file"
       multiple
       accept=".mp3,.m4a,.aac,.wav,.flac,.txt,.lrc,.jpg,.png"
-    /><input hidden id="folder" type="file" webkitdirectory multiple /><audio
-      id="audio"
-      preload="metadata"
-    ></audio>
+    /><input hidden id="folder" type="file" webkitdirectory multiple /><input
+      hidden
+      id="tracklist"
+      type="file"
+      accept=".csv,.json,.txt"
+    /><audio id="audio" preload="metadata"></audio>
     <script type="module" src="app.js"></script>
   </body>
 </html>

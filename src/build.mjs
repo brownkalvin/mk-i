@@ -9,6 +9,7 @@ await build({
   minify: true,
 });
 await copyFile("shared/library.mjs", "web/library.mjs");
+await copyFile("shared/spotify.mjs", "web/spotify.mjs");
 await copyFile(
   "node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2",
   "web/inter-latin.woff2",
